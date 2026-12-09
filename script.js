@@ -55,7 +55,10 @@ async function fetchLibraries(serverUrl, apiKey, serverType) {
     }
     
     const endpoint = serverType === 'jellyfin' ? '/Library/VirtualFolders' : '/emby/Library/VirtualFolders';
-    const response = await fetch(`${serverUrl}${endpoint}?api_key=${apiKey}`);
+    const response = await fetch(
+        serverType === 'jellyfin' ? `${serverUrl}${endpoint}` : `${serverUrl}${endpoint}?api_key=${apiKey}`,
+        serverType === 'jellyfin' ? { headers: { 'Authorization': `MediaBrowser Token="${apiKey}"` } } : {}
+    );
     if (!response.ok) throw new Error('Failed to fetch libraries');
     return await response.json();
 }
@@ -66,7 +69,11 @@ async function fetchMoviesFromLibrary(serverUrl, apiKey, libraryId, serverType) 
     }
     
     const endpoint = serverType === 'jellyfin' ? '/Items' : '/emby/Items';
-    const response = await fetch(`${serverUrl}${endpoint}?Recursive=true&ParentId=${libraryId}&IncludeItemTypes=Movie&Fields=Path,ProductionYear,RunTimeTicks,MediaSources,MediaStreams&api_key=${apiKey}`);
+    const qs = `Recursive=true&ParentId=${libraryId}&IncludeItemTypes=Movie&Fields=Path,ProductionYear,RunTimeTicks,MediaSources,MediaStreams`;
+    const response = await fetch(
+        serverType === 'jellyfin' ? `${serverUrl}${endpoint}?${qs}` : `${serverUrl}${endpoint}?${qs}&api_key=${apiKey}`,
+        serverType === 'jellyfin' ? { headers: { 'Authorization': `MediaBrowser Token="${apiKey}"` } } : {}
+    );
     if (!response.ok) throw new Error(`Failed to fetch movies from library ${libraryId}`);
     const data = await response.json();
     return data.Items || [];
@@ -1506,11 +1513,13 @@ async function deleteMovieFromServer(itemId, movieTitle, rowElement) {
         } else {
             // Emby/Jellyfin
             const endpoint = serverType === 'jellyfin' ? '/Items' : '/emby/Items';
-            response = await fetch(`${fullServerUrl}${endpoint}/${itemId}?api_key=${apiKey}`, {
+            response = await fetch(
+                serverType === 'jellyfin' ? `${fullServerUrl}${endpoint}/${itemId}` : `${fullServerUrl}${endpoint}/${itemId}?api_key=${apiKey}`,
+                {
                 method: 'DELETE',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
+                headers: serverType === 'jellyfin'
+                    ? { 'Content-Type': 'application/json', 'Authorization': `MediaBrowser Token="${apiKey}"` }
+                    : { 'Content-Type': 'application/json' }
             });
         }
         
